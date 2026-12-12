@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>NOPE</title>
+    <meta name="claude:search" content="Game bắn súng pixel 2D kiểu Chicken Invaders. Người chơi lái một con tàu nhỏ, bắn hạ những dòng tin nhắn nhạt nhẽo như Haha, Ok, Ngủ chưa, rồi đánh boss là câu Em ăn cơm chưa. Thắng thì nhận một tấm thiệp mời đi chơi. Chơi được trên điện thoại bằng cách kéo ngón tay.">
+    <style>
+        :root {
+            --bg: #f1f2f8;
+            --fg: #1b1f3a;
+            --mut: #5b6190;
+            box-sizing: border-box;
+            padding-top: env(safe-area-inset-top,0px);
+            padding-bottom: env(safe-area-inset-bottom,0px)
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root:not([data-theme="light"]) {
+                --bg: #0b0d1a;
+                --fg: #e8ecff;
+                --mut: #8f97c9
+            }
+        }
+
+        :root[data-theme="dark"] {
+            --bg: #0b0d1a;
+            --fg: #e8ecff;
+            --mut: #8f97c9
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        html, body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--fg);
+            font-family: ui-monospace,Menlo,Consolas,monospace
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            padding: 10px
+        }
+
+        #wrap {
+            position: relative;
+            width: min(100%,calc((100dvh - 76px)*2/3),420px)
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            aspect-ratio: 2/3;
+            image-rendering: pixelated;
+            background: #12162b;
+            border: 3px solid var(--mut);
+            touch-action: none
+        }
+
+        p {
+            margin: 0;
+            font-size: 12px;
+            color: var(--mut);
+            text-align: center
+        }
+
+        #card {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(10,12,26,.9);
+            padding: 16px
+        }
+
+            #card[hidden] {
+                display: none
+            }
+
+        .paper {
+            background: #fff4d6;
+            color: #2a2418;
+            border: 4px solid #b8701a;
+            box-shadow: 6px 6px 0 #ffd166;
+            padding: 6px;
+            width: 100%;
+            transform: rotate(-1deg)
+        }
+
+            .paper .in {
+                border: 2px solid #b8701a;
+                padding: 18px 14px;
+                text-align: center;
+                display: flex;
+                flex-direction: column;
+                gap: 12px
+            }
+
+            .paper .to {
+                margin: 0;
+                font-size: 12px;
+                color: #7a5a20
+            }
+
+            .paper .nm {
+                margin: 0;
+                font-size: 19px;
+                font-weight: 700;
+                letter-spacing: .04em;
+                color: #a02a3c;
+                line-height: 1.25
+            }
+
+            .paper.lose {
+                background: #12162b;
+                color: #e8ecff;
+                border-color: #8f97c9;
+                box-shadow: none;
+                transform: none
+            }
+
+                .paper.lose .in {
+                    border-color: #3a3f63
+                }
+
+                .paper.lose .ask {
+                    color: #e8ecff
+                }
+
+                .paper.lose .to {
+                    color: #8f97c9
+                }
+
+                .paper.lose button {
+                    background: #ffd166;
+                    color: #111;
+                    border-color: #ffd166
+                }
+
+            .paper h2 {
+                margin: 0;
+                font-size: 26px;
+                letter-spacing: .06em;
+                text-transform: uppercase;
+                color: #a02a3c
+            }
+
+            .paper .ask {
+                font-size: 15px;
+                font-weight: 700;
+                line-height: 1.45;
+                margin: 0;
+                color: #2a2418
+            }
+
+            .paper dl {
+                margin: 0;
+                font-size: 14px;
+                text-align: left;
+                display: grid;
+                grid-template-columns: auto 1fr;
+                gap: 4px 12px
+            }
+
+            .paper dt {
+                font-weight: 700
+            }
+
+            .paper dd {
+                margin: 0
+            }
+
+            .paper .row {
+                display: flex;
+                gap: 10px;
+                flex-wrap: wrap
+            }
+
+            .paper button {
+                flex: 1;
+                min-width: 120px;
+                min-height: 48px;
+                font: 700 15px ui-monospace,Menlo,Consolas,monospace;
+                background: #fff4d6;
+                color: #2a2418;
+                border: 3px solid #2a2418;
+                border-radius: 0
+            }
+
+                .paper button.go {
+                    background: #2a2418;
+                    color: #fff4d6
+                }
+
+                .paper button:active {
+                    background: #ffd166;
+                    color: #111
+                }
+
+                .paper button:focus-visible {
+                    outline: 3px solid #b8701a;
+                    outline-offset: 2px
+                }
+    </style>
+</head>
+<body>
+    <div id="wrap">
+        <canvas id="c" width="360" height="540" aria-label="Màn chơi bắn tin nhắn nhạt nhẽo"></canvas>
+        <div id="card" hidden></div>
+    </div>
+    <p>Kéo ngón tay trên màn hình, hoặc dùng ← → / A D. Súng bắn tự động.</p>
+    <script>
+// ---- Nội dung: sửa chữ ở đây cho hợp với hai người ----
+const CFG = {
+          clock: '02:07',
+          pool: ['Em ngủ chưa?','Em đang làm gì thế?','Haha','Ok'],
+          drops: ['...','?','ừm','ok'],
+          boss: 'Em ăn cơm chưa?',
+          bossTag: 'Tin nhắn nhạt nhất',
+          lose: 'Bị seen không rep. Thử lại?',
+          invite: {
+            title: 'Giấy khen',
+            to: 'Trao tặng',
+            name: 'NGUYỄN NGỌC KHÁNH',
+            ask: 'Cảm ơn em đã bắn bỏ những dòng tin nhắn nhạt nhẽo này, chủ nhật tuần sau em rảnh không, cho anh 1 buổi first date nhé!!',
+            yes: 'OK',
+            maybe: 'OK',
+            yesReply: 'Ok, vậy hẹn chủ nhật nhé.',
+            maybeReply: 'Ok, vậy hẹn chủ nhật nhé.'
+          }
+};
+const c = document.getElementById('c'), x = c.getContext('2d'), card = document.getElementById('card');
+const W = 360, H = 540, SY = H - 46;
+const WAVES = [[2,4],[3,4],[4,4]];
+const SHIP = ['..HHHHHBB.','.HHHHHHBB.','HHHSSSSHHH','HHSSSSSSHH','HSSESSESSH','HSSSSSSSSH','HSCSSSSCSH','HHSSMMSSHH','.HHSSSSHH.','..HHSSHH..'];
+const SCOL = {H:'#5a3a2e', S:'#ffcf9f', E:'#2a2030', C:'#ff9aa8', M:'#e0506a', B:'#ff5d9e'};
+const HEART = ['.XX.XX.','XXXXXXX','XXXXXXX','.XXXXX.','..XXX..','...X...'];
+let st = 'title', frame = 0, wave, enemies, drops, bullets, parts, ups, boss, ship, hp, inv, score, wl, fireT, dir, spd, enter, banner = '', bannerT = 0, winT, clearT, total0, tx = W/2;
+const keys = {l:0, r:0};
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+const hit = (a,b) => a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+const F = s => x.font = 'bold ' + s + 'px ui-monospace,Menlo,Consolas,monospace';
+const mw = (t,s) => { F(s); return Math.ceil(x.measureText(t).width); };
+function txt(t, px, py, col, s) { F(s || 9); x.fillStyle = col; x.textBaseline = 'top'; x.fillText(t, Math.round(px), Math.round(py)); }
+const ctr = (t, py, col, s) => txt(t, W/2 - mw(t, s || 9)/2, py, col, s);
+function bub(px, py, w, h, col) {
+          x.fillStyle = col; x.fillRect(px, py, w, h);
+          x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(px, py, w, 1);
+          x.fillStyle = col; x.fillRect(px + 3, py + h, 4, 3);
+}
+function burst(px, py, n, col) {
+          for (let i = 0; i < n; i++) parts.push({x:px, y:py, vx:(Math.random()-.5)*5, vy:(Math.random()-.5)*5, l:25 + Math.random()*15, c:col});
+}
+function reset() {
+          ship = {x:W/2, w:18, h:16}; tx = W/2; hp = 3; inv = 0; score = 0; wl = 1; fireT = 0;
+          bullets = []; drops = []; parts = []; ups = []; boss = null; enemies = []; wave = -1; winT = 0; clearT = 0;
+          nextWave();
+}
+function nextWave() {<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tin nhắn nhạt nhẽo</title>
+<meta name="claude:search" content="Game bắn súng pixel 2D kiểu Chicken Invaders. Người chơi lái một con tàu nhỏ, bắn hạ những dòng tin nhắn nhạt nhẽo như Haha, Ok, Ngủ chưa, rồi đánh boss là câu Em ăn cơm chưa. Thắng thì nhận một tấm thiệp mời đi chơi. Chơi được trên điện thoại bằng cách kéo ngón tay.">
+<style>
+:root{--bg:#f1f2f8;--fg:#1b1f3a;--mut:#5b6190;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0d1a;--fg:#e8ecff;--mut:#8f97c9}}
+:root[data-theme="dark"]{--bg:#0b0d1a;--fg:#e8ecff;--mut:#8f97c9}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:ui-monospace,Menlo,Consolas,monospace}
+body{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px}
+#wrap{position:relative;width:min(100%,calc((100dvh - 76px)*2/3),420px)}
+canvas{display:block;width:100%;aspect-ratio:2/3;image-rendering:pixelated;background:#12162b;border:3px solid var(--mut);touch-action:none}
+p{margin:0;font-size:12px;color:var(--mut);text-align:center}
+#card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,12,26,.9);padding:16px}
+#card[hidden]{display:none}
+.paper{background:#fff4d6;color:#2a2418;border:4px solid #b8701a;box-shadow:6px 6px 0 #ffd166;padding:6px;width:100%;transform:rotate(-1deg)}
+.paper .in{border:2px solid #b8701a;padding:18px 14px;text-align:center;display:flex;flex-direction:column;gap:12px}
+.paper .to{margin:0;font-size:12px;color:#7a5a20}
+.paper .nm{margin:0;font-size:19px;font-weight:700;letter-spacing:.04em;color:#a02a3c;line-height:1.25}
+.paper.lose{background:#12162b;color:#e8ecff;border-color:#8f97c9;box-shadow:none;transform:none}
+.paper.lose .in{border-color:#3a3f63}
+.paper.lose .ask{color:#e8ecff}
+.paper.lose .to{color:#8f97c9}
+.paper.lose button{background:#ffd166;color:#111;border-color:#ffd166}
+.paper h2{margin:0;font-size:26px;letter-spacing:.06em;text-transform:uppercase;color:#a02a3c}
+.paper .ask{font-size:15px;font-weight:700;line-height:1.45;margin:0;color:#2a2418}
+.paper dl{margin:0;font-size:14px;text-align:left;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+.paper dt{font-weight:700}
+.paper dd{margin:0}
+.paper .row{display:flex;gap:10px;flex-wrap:wrap}
+.paper button{flex:1;min-width:120px;min-height:48px;font:700 15px ui-monospace,Menlo,Consolas,monospace;background:#fff4d6;color:#2a2418;border:3px solid #2a2418;border-radius:0}
+.paper button.go{background:#2a2418;color:#fff4d6}
+.paper button:active{background:#ffd166;color:#111}
+.paper button:focus-visible{outline:3px solid #b8701a;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="wrap">
+          <canvas id="c" width="360" height="540" aria-label="Màn chơi bắn tin nhắn nhạt nhẽo"></canvas>
+          <div id="card" hidden></div>
+</div>
+<p>Kéo ngón tay trên màn hình, hoặc dùng ← → / A D. Súng bắn tự động.</p>
+<script>
+// ---- Nội dung: sửa chữ ở đây cho hợp với hai người ----
+const CFG = {
+          clock: '02:07',
+          pool: ['Em ngủ chưa?','Em đang làm gì thế?','Haha','Ok'],
+          drops: ['...','?','ừm','ok'],
+          boss: 'Em ăn cơm chưa?',
+          bossTag: 'Tin nhắn nhạt nhất',
+          lose: 'Bị seen không rep. Thử lại?',
+          invite: {
+            title: 'Giấy khen',
+            to: 'Trao tặng',
+            name: 'NGUYỄN NGỌC KHÁNH',
+            ask: 'Cảm ơn em đã bắn bỏ những dòng tin nhắn nhạt nhẽo này, chủ nhật tuần sau em rảnh không, cho anh 1 buổi first date nhé!!',
+            yes: 'Em đồng ý',
+            maybe: 'Em đồng ý',
+            yesReply: 'Ok, vậy hẹn chủ nhật nhé.',
+            maybeReply: 'Ok, vậy hẹn chủ nhật nhé.'
+          }
+};
+const c = document.getElementById('c'), x = c.getContext('2d'), card = document.getElementById('card');
+const W = 360, H = 540, SY = H - 46;
+const WAVES = [[2,4],[3,4],[4,4]];
+const SHIP = ['..HHHHHBB.','.HHHHHHBB.','HHHSSSSHHH','HHSSSSSSHH','HSSESSESSH','HSSSSSSSSH','HSCSSSSCSH','HHSSMMSSHH','.HHSSSSHH.','..HHSSHH..'];
+const SCOL = {H:'#5a3a2e', S:'#ffcf9f', E:'#2a2030', C:'#ff9aa8', M:'#e0506a', B:'#ff5d9e'};
+const HEART = ['.XX.XX.','XXXXXXX','XXXXXXX','.XXXXX.','..XXX..','...X...'];
+let st = 'title', frame = 0, wave, enemies, drops, bullets, parts, ups, boss, ship, hp, inv, score, wl, fireT, dir, spd, enter, banner = '', bannerT = 0, winT, clearT, total0, tx = W/2;
+const keys = {l:0, r:0};
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+const hit = (a,b) => a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+const F = s => x.font = 'bold ' + s + 'px ui-monospace,Menlo,Consolas,monospace';
+const mw = (t,s) => { F(s); return Math.ceil(x.measureText(t).width); };
+function txt(t, px, py, col, s) { F(s || 9); x.fillStyle = col; x.textBaseline = 'top'; x.fillText(t, Math.round(px), Math.round(py)); }
+const ctr = (t, py, col, s) => txt(t, W/2 - mw(t, s || 9)/2, py, col, s);
+function bub(px, py, w, h, col) {
+          x.fillStyle = col; x.fillRect(px, py, w, h);
+          x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(px, py, w, 1);
+          x.fillStyle = col; x.fillRect(px + 3, py + h, 4, 3);
+}
+function burst(px, py, n, col) {
+          for (let i = 0; i < n; i++) parts.push({x:px, y:py, vx:(Math.random()-.5)*5, vy:(Math.random()-.5)*5, l:25 + Math.random()*15, c:col});
+}
+function reset() {
+          ship = {x:W/2, w:18, h:16}; tx = W/2; hp = 3; inv = 0; score = 0; wl = 1; fireT = 0;
+          bullets = []; drops = []; parts = []; ups = []; boss = null; enemies = []; wave = -1; winT = 0; clearT = 0;
+          nextWave();
+}
+function nextWave() {
+          wave++;
+          if (wave >= WAVES.length) { startBoss(); return; }
+          const [R, C] = WAVES[wave]; enemies = [];
+          for (let r = 0; r < R; r++) {
+            const it = [];
+            let acc = 0;
+            for (let k = 0; k < C; k++) { const t = rnd(CFG.pool), w = mw(t,9) + 10; if (it.length && acc + w + 10 > W - 90) break; it.push({t, w}); acc += w + 10; }
+            const tot = it.reduce((a,b) => a + b.w, 0) + 10*(it.length - 1); let sx = (W - tot)/2;
+            it.forEach(o => { enemies.push({x:sx, y:46 + r*26 - 150, w:o.w, h:16, t:o.t, hp:(wave > 0 && r === 0) ? 2 : 1, fl:0}); sx += o.w + 10; });
+          }
+          dir = 1; spd = 0.45 + wave*0.15; enter = 75; total0 = enemies.length;
+          banner = 'Đợt ' + (wave+1) + '/' + WAVES.length; bannerT = 100;
+}
+function startBoss() {
+          wl = Math.max(wl, 2); boss = {x:W/2 - 80, y:-50, w:0, h:34, hp:60, max:60, dir:1, fl:0, t:CFG.boss, fT:90, ph:1};
+          boss.w = mw(boss.t, 14) + 24; banner = 'BOSS'; bannerT = 110;
+}
+function dropPush(px, py, vx, vy) { const t = rnd(CFG.drops); drops.push({x:px, y:py, vx, vy, t, w:mw(t,9) + 8, h:13}); }
+function hurtShip() {
+          if (inv > 0) return;
+          hp--; inv = 100; wl = Math.max(1, wl - 1); burst(ship.x, SY, 14, '#ffd166');
+          if (hp <= 0) st = 'lose';
+}
+function update() {
+          frame++;
+          if (keys.l) tx -= 5; if (keys.r) tx += 5;
+          tx = Math.max(14, Math.min(W - 14, tx)); ship.x += (tx - ship.x) * 0.35;
+          if (inv > 0) inv--;
+          if (bannerT > 0) bannerT--;
+          if (--fireT <= 0 && winT === 0) {
+            fireT = 12;
+            const f = (vx, ox) => bullets.push({x:ship.x + ox, y:SY - 6, vx, w:3, h:9});
+            if (wl === 1) f(0,-1); else if (wl === 2) { f(0,-6); f(0,4); } else { f(0,-1); f(-1.2,-8); f(1.2,6); }
+          }
+          bullets.forEach(b => { b.x += b.vx; b.y -= 8; });
+          bullets = bullets.filter(b => b.y > -12 && b.x > -5 && b.x < W + 5);
+          if (enemies.length) {
+            if (enter > 0) { enter--; enemies.forEach(e => e.y += 2); }
+            else {
+              const k = 1 + (1 - enemies.length/total0) * 1.6, dx = dir * spd * k;
+              enemies.forEach(e => e.x += dx);
+              const mn = Math.min(...enemies.map(e => e.x)), mx = Math.max(...enemies.map(e => e.x + e.w));
+              if ((dir > 0 && mx > W - 6) || (dir < 0 && mn < 6)) { dir *= -1; enemies.forEach(e => e.y += 10); }
+              if (frame % Math.max(22, 70 - wave*14) === 0) { const e = rnd(enemies); dropPush(e.x + e.w/2 - 9, e.y + e.h, 0, 2 + wave*0.35); }
+              if (enemies.some(e => e.y + e.h > SY - 10)) st = 'lose';
+            }
+          }
+          if (boss) {
+            if (boss.y < 64) boss.y += 1.2;
+            else {
+              const ph2 = boss.hp < boss.max*0.45;
+              if (ph2 && boss.ph === 1) { boss.ph = 2; boss.t = CFG.boss.replace('?','???'); boss.w = mw(boss.t,14) + 24; }
+              boss.x += boss.dir * (ph2 ? 1.4 : 0.9);
+              if (boss.x < 4 || boss.x + boss.w > W - 4) boss.dir *= -1;
+              if (--boss.fT <= 0) {
+                boss.fT = ph2 ? 55 : 80; const n = ph2 ? 4 : 3;
+                for (let i = 0; i < n; i++) dropPush(boss.x + boss.w/2 - 9, boss.y + boss.h, (i - (n-1)/2)*0.6, 1.8);
+              }
+            }
+            if (boss.fl > 0) boss.fl--;
+          }
+          bullets.forEach(b => {
+            for (const e of enemies) if (hit(b,e)) { b.dead = true; e.hp--; e.fl = 3; break; }
+            if (boss && !b.dead && hit(b,boss)) { b.dead = true; boss.hp--; boss.fl = 3; }
+          });
+          bullets = bullets.filter(b => !b.dead);
+          enemies.forEach(e => { if (e.fl > 0) e.fl--; if (e.hp <= 0) {
+            burst(e.x + e.w/2, e.y + 8, 8, '#8a90b8'); score += 10;
+            if (Math.random() < 0.12) ups.push({x:e.x + e.w/2 - 5, y:e.y, w:10, h:10});
+          } });
+          enemies = enemies.filter(e => e.hp > 0);
+          if (boss && boss.hp <= 0) { burst(boss.x + boss.w/2, boss.y + 17, 90, '#ffd166'); score += 500; boss = null; drops = []; winT = 110; }
+          const sb = {x:ship.x - 7, y:SY - 6, w:14, h:12};
+          drops.forEach(d => { d.x += d.vx; d.y += d.vy; if (hit(d,sb)) { d.y = 999; hurtShip(); } });
+          drops = drops.filter(d => d.y < H);
+          ups.forEach(u => { u.y += 1.3; if (hit(u,sb)) { u.y = 999; wl = Math.min(3, wl + 1); score += 50; } });
+          ups = ups.filter(u => u.y < H);
+          parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.l--; });
+          parts = parts.filter(q => q.l > 0);
+          if (!boss && !enemies.length && winT === 0 && wave < WAVES.length) { if (++clearT > 40) { clearT = 0; nextWave(); } }
+          if (winT > 0 && --winT === 0) showCard();
+          if (st === 'lose' && frame % 3 === 0) burst(ship.x, SY, 6, '#ffd166');
+}
+function draw() {
+          x.fillStyle = '#12162b'; x.fillRect(0,0,W,H);
+          for (let i = 0; i < 14; i++) {
+            const by = ((i*97 + frame*(0.3 + (i%3)*0.2)) % (H + 40)) - 20;
+            x.fillStyle = i % 2 ? 'rgba(74,111,227,.10)' : 'rgba(255,255,255,.05)';
+            x.fillRect((i*131) % (W - 60), by, 40 + (i*29)%50, 12);
+          }
+          enemies.forEach(e => { bub(e.x, e.y, e.w, e.h, e.fl > 0 ? '#fff' : (e.hp > 1 ? '#b9a2e8' : '#8a90b8')); txt(e.t, e.x + 5, e.y + 4, '#12162b', 9); });
+          if (boss) {
+            bub(boss.x, boss.y, boss.w, boss.h, boss.fl > 0 ? '#fff' : '#8a90b8');
+            txt(boss.t, boss.x + 12, boss.y + 9, '#12162b', 14);
+            x.fillStyle = '#3a3f63'; x.fillRect(20, 14, W - 40, 6);
+            x.fillStyle = '#ffd166'; x.fillRect(20, 14, (W - 40) * Math.max(0, boss.hp)/boss.max, 6);
+            ctr(CFG.bossTag, 24, '#8f97c9', 8);
+          }
+          drops.forEach(d => { bub(d.x, d.y, d.w, d.h, '#c0455a'); txt(d.t, d.x + 4, d.y + 2, '#fff', 9); });
+          ups.forEach(u => { x.fillStyle = '#ffd166'; x.fillRect(u.x, u.y, 10, 10); x.fillStyle = '#7a4a10'; x.fillRect(u.x + 2, u.y + 2, 6, 3); x.fillStyle = '#fff'; x.fillRect(u.x + 10, u.y + 3, 2, 4); });
+          x.fillStyle = '#ff5d9e'; bullets.forEach(b => HEART.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === 'X') x.fillRect(Math.round(b.x) - 2 + i, Math.round(b.y) + 1 + j, 1, 1); })));
+          if (st !== 'lose' && !(inv > 0 && frame % 8 < 4)) {
+            const ox = Math.round(ship.x) - 10, oy = SY - 10;
+            SHIP.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = SCOL[ch]; x.fillRect(ox + i*2, oy + j*2, 2, 2); } }));
+          }
+          parts.forEach(q => { x.fillStyle = q.c; x.fillRect(q.x, q.y, 2, 2); });
+          for (let i = 0; i < 3; i++) { x.fillStyle = i < hp ? '#ff5d73' : '#3a3f63'; x.fillRect(8 + i*12, H - 18, 9, 9); }
+          ctr('Dũng khí Lv' + wl, H - 18, '#ffd166', 8);
+          txt(String(score), W - 8 - mw(String(score), 8), H - 18, '#8f97c9', 8);
+          txt(CFG.clock, W - 38, 4, '#8f97c9', 8);
+          if (bannerT > 0 && st === 'play') ctr(banner, H/2 - 40, '#ffd166', 20);
+          if (st === 'title') {
+            x.fillStyle = 'rgba(10,12,26,.86)'; x.fillRect(0,0,W,H);
+            if (st === 'title') {
+
+              ctr('Làm riêng cho em, em chơi thử nha', 220, '#ffd166', 14);
+            } else { ctr(CFG.lose, 200, '#ffd166', 13); ctr('Điểm: ' + score, 228, '#e8ecff', 10); }
+            ctr('Chạm hoặc bấm Space ' + (st === 'title' ? 'để bắt đầu' : 'để chơi lại'), 320, '#8f97c9', 9);
+          }
+}
+function showCard() {
+          st = 'card'; const v = CFG.invite;
+          card.innerHTML = '<div class="paper"><div class="in"><h2>' + v.title + '</h2><p class="to">' + v.to + '</p><p class="nm">' + v.name + '</p><p class="ask">' + v.ask + '</p><div class="row"><button class="go" id="y">' + v.yes + '</button><button id="m">' + v.maybe + '</button></div></div></div>';
+          card.hidden = false;
+          const done = msg => { card.querySelector('.row').outerHTML = '<p class="ask">' + msg + '</p><div class="row"><button id="r">Chơi lại</button></div>'; card.querySelector('#r').onclick = restart; };
+          card.querySelector('#y').onclick = () => done(v.yesReply);
+          card.querySelector('#m').onclick = () => done(v.maybeReply);
+}
+function restart() { card.hidden = true; loseT = 0; reset(); st = 'play'; }
+function start() { if (st === 'title' || st === 'lose') restart(); }
+let loseT = 0;
+function showLose() {
+          card.innerHTML = '<div class="paper lose"><div class="in"><p class="ask">' + CFG.lose + '</p><p class="to">Điểm: ' + score + '</p><div class="row"><button class="go" id="r">Chơi lại</button></div></div></div>';
+          card.hidden = false; card.querySelector('#r').onclick = restart;
+}
+function loop() { if (st === 'play' || st === 'lose') update(); if (st === 'lose' && ++loseT === 45) showLose(); draw(); requestAnimationFrame(loop); }
+const map = {ArrowLeft:'l', a:'l', A:'l', ArrowRight:'r', d:'r', D:'r'};
+addEventListener('keydown', e => {
+          if (map[e.key]) { keys[map[e.key]] = 1; e.preventDefault(); }
+          if (e.key === ' ') { e.preventDefault(); start(); }
+});
+addEventListener('keyup', e => { if (map[e.key]) keys[map[e.key]] = 0; });
+function ptr(e) { const r = c.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width * W; }
+c.addEventListener('pointerdown', e => { ptr(e); start(); });
+c.addEventListener('pointermove', ptr);
+reset(); st = 'title'; loop();
+    </script>
+</body>
+</html>
+  wave++;
+  if (wave >= WAVES.length) { startBoss(); return; }
+  const [R, C] = WAVES[wave]; enemies = [];
+  for (let r = 0; r < R; r++) {
+    const it = [];
+    let acc = 0;
+    for (let k = 0; k < C; k++) { const t = rnd(CFG.pool), w = mw(t,9) + 10; if (it.length && acc + w + 10 > W - 90) break; it.push({t, w}); acc += w + 10; }
+    const tot = it.reduce((a,b) => a + b.w, 0) + 10*(it.length - 1); let sx = (W - tot)/2;
+    it.forEach(o => { enemies.push({x:sx, y:46 + r*26 - 150, w:o.w, h:16, t:o.t, hp:(wave > 0 && r === 0) ? 2 : 1, fl:0}); sx += o.w + 10; });
+  }
+  dir = 1; spd = 0.45 + wave*0.15; enter = 75; total0 = enemies.length;
+  banner = 'Đợt ' + (wave+1) + '/' + WAVES.length; bannerT = 100;
+}
+function startBoss() {
+  wl = Math.max(wl, 2); boss = {x:W/2 - 80, y:-50, w:0, h:34, hp:60, max:60, dir:1, fl:0, t:CFG.boss, fT:90, ph:1};
+  boss.w = mw(boss.t, 14) + 24; banner = 'BOSS'; bannerT = 110;
+}
+function dropPush(px, py, vx, vy) { const t = rnd(CFG.drops); drops.push({x:px, y:py, vx, vy, t, w:mw(t,9) + 8, h:13}); }
+function hurtShip() {
+  if (inv > 0) return;
+  hp--; inv = 100; wl = Math.max(1, wl - 1); burst(ship.x, SY, 14, '#ffd166');
+  if (hp <= 0) st = 'lose';
+}
+function update() {
+  frame++;
+  if (keys.l) tx -= 5; if (keys.r) tx += 5;
+  tx = Math.max(14, Math.min(W - 14, tx)); ship.x += (tx - ship.x) * 0.35;
+  if (inv > 0) inv--;
+  if (bannerT > 0) bannerT--;
+  if (--fireT <= 0 && winT === 0) {
+    fireT = 12;
+    const f = (vx, ox) => bullets.push({x:ship.x + ox, y:SY - 6, vx, w:3, h:9});
+    if (wl === 1) f(0,-1); else if (wl === 2) { f(0,-6); f(0,4); } else { f(0,-1); f(-1.2,-8); f(1.2,6); }
+  }
+  bullets.forEach(b => { b.x += b.vx; b.y -= 8; });
+  bullets = bullets.filter(b => b.y > -12 && b.x > -5 && b.x < W + 5);
+  if (enemies.length) {
+    if (enter > 0) { enter--; enemies.forEach(e => e.y += 2); }
+    else {
+      const k = 1 + (1 - enemies.length/total0) * 1.6, dx = dir * spd * k;
+      enemies.forEach(e => e.x += dx);
+      const mn = Math.min(...enemies.map(e => e.x)), mx = Math.max(...enemies.map(e => e.x + e.w));
+      if ((dir > 0 && mx > W - 6) || (dir < 0 && mn < 6)) { dir *= -1; enemies.forEach(e => e.y += 10); }
+      if (frame % Math.max(22, 70 - wave*14) === 0) { const e = rnd(enemies); dropPush(e.x + e.w/2 - 9, e.y + e.h, 0, 2 + wave*0.35); }
+      if (enemies.some(e => e.y + e.h > SY - 10)) st = 'lose';
+    }
+  }
+  if (boss) {
+    if (boss.y < 64) boss.y += 1.2;
+    else {
+      const ph2 = boss.hp < boss.max*0.45;
+      if (ph2 && boss.ph === 1) { boss.ph = 2; boss.t = CFG.boss.replace('?','???'); boss.w = mw(boss.t,14) + 24; }
+      boss.x += boss.dir * (ph2 ? 1.4 : 0.9);
+      if (boss.x < 4 || boss.x + boss.w > W - 4) boss.dir *= -1;
+      if (--boss.fT <= 0) {
+        boss.fT = ph2 ? 55 : 80; const n = ph2 ? 4 : 3;
+        for (let i = 0; i < n; i++) dropPush(boss.x + boss.w/2 - 9, boss.y + boss.h, (i - (n-1)/2)*0.6, 1.8);
+      }
+    }
+    if (boss.fl > 0) boss.fl--;
+  }
+  bullets.forEach(b => {
+    for (const e of enemies) if (hit(b,e)) { b.dead = true; e.hp--; e.fl = 3; break; }
+    if (boss && !b.dead && hit(b,boss)) { b.dead = true; boss.hp--; boss.fl = 3; }
+  });
+  bullets = bullets.filter(b => !b.dead);
+  enemies.forEach(e => { if (e.fl > 0) e.fl--; if (e.hp <= 0) {
+    burst(e.x + e.w/2, e.y + 8, 8, '#8a90b8'); score += 10;
+    if (Math.random() < 0.12) ups.push({x:e.x + e.w/2 - 5, y:e.y, w:10, h:10});
+  } });
+  enemies = enemies.filter(e => e.hp > 0);
+  if (boss && boss.hp <= 0) { burst(boss.x + boss.w/2, boss.y + 17, 90, '#ffd166'); score += 500; boss = null; drops = []; winT = 110; }
+  const sb = {x:ship.x - 7, y:SY - 6, w:14, h:12};
+  drops.forEach(d => { d.x += d.vx; d.y += d.vy; if (hit(d,sb)) { d.y = 999; hurtShip(); } });
+  drops = drops.filter(d => d.y < H);
+  ups.forEach(u => { u.y += 1.3; if (hit(u,sb)) { u.y = 999; wl = Math.min(3, wl + 1); score += 50; } });
+  ups = ups.filter(u => u.y < H);
+  parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.l--; });
+  parts = parts.filter(q => q.l > 0);
+  if (!boss && !enemies.length && winT === 0 && wave < WAVES.length) { if (++clearT > 40) { clearT = 0; nextWave(); } }
+  if (winT > 0 && --winT === 0) showCard();
+  if (st === 'lose' && frame % 3 === 0) burst(ship.x, SY, 6, '#ffd166');
+}
+function draw() {
+  x.fillStyle = '#12162b'; x.fillRect(0,0,W,H);
+  for (let i = 0; i < 14; i++) {
+    const by = ((i*97 + frame*(0.3 + (i%3)*0.2)) % (H + 40)) - 20;
+    x.fillStyle = i % 2 ? 'rgba(74,111,227,.10)' : 'rgba(255,255,255,.05)';
+    x.fillRect((i*131) % (W - 60), by, 40 + (i*29)%50, 12);
+  }
+  enemies.forEach(e => { bub(e.x, e.y, e.w, e.h, e.fl > 0 ? '#fff' : (e.hp > 1 ? '#b9a2e8' : '#8a90b8')); txt(e.t, e.x + 5, e.y + 4, '#12162b', 9); });
+  if (boss) {
+    bub(boss.x, boss.y, boss.w, boss.h, boss.fl > 0 ? '#fff' : '#8a90b8');
+    txt(boss.t, boss.x + 12, boss.y + 9, '#12162b', 14);
+    x.fillStyle = '#3a3f63'; x.fillRect(20, 14, W - 40, 6);
+    x.fillStyle = '#ffd166'; x.fillRect(20, 14, (W - 40) * Math.max(0, boss.hp)/boss.max, 6);
+    ctr(CFG.bossTag, 24, '#8f97c9', 8);
+  }
+  drops.forEach(d => { bub(d.x, d.y, d.w, d.h, '#c0455a'); txt(d.t, d.x + 4, d.y + 2, '#fff', 9); });
+  ups.forEach(u => { x.fillStyle = '#ffd166'; x.fillRect(u.x, u.y, 10, 10); x.fillStyle = '#7a4a10'; x.fillRect(u.x + 2, u.y + 2, 6, 3); x.fillStyle = '#fff'; x.fillRect(u.x + 10, u.y + 3, 2, 4); });
+  x.fillStyle = '#ff5d9e'; bullets.forEach(b => HEART.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === 'X') x.fillRect(Math.round(b.x) - 2 + i, Math.round(b.y) + 1 + j, 1, 1); })));
+  if (st !== 'lose' && !(inv > 0 && frame % 8 < 4)) {
+    const ox = Math.round(ship.x) - 10, oy = SY - 10;
+    SHIP.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = SCOL[ch]; x.fillRect(ox + i*2, oy + j*2, 2, 2); } }));
+  }
+  parts.forEach(q => { x.fillStyle = q.c; x.fillRect(q.x, q.y, 2, 2); });
+  for (let i = 0; i < 3; i++) { x.fillStyle = i < hp ? '#ff5d73' : '#3a3f63'; x.fillRect(8 + i*12, H - 18, 9, 9); }
+  ctr('Dũng khí Lv' + wl, H - 18, '#ffd166', 8);
+  txt(String(score), W - 8 - mw(String(score), 8), H - 18, '#8f97c9', 8);
+  txt(CFG.clock, W - 38, 4, '#8f97c9', 8);
+  if (bannerT > 0 && st === 'play') ctr(banner, H/2 - 40, '#ffd166', 20);
+  if (st === 'title') {
+    x.fillStyle = 'rgba(10,12,26,.86)'; x.fillRect(0,0,W,H);
+    if (st === 'title') {
+
+      ctr('Làm riêng cho em, em chơi thử nha', 220, '#ffd166', 14);
+    } else { ctr(CFG.lose, 200, '#ffd166', 13); ctr('Điểm: ' + score, 228, '#e8ecff', 10); }
+    ctr('Chạm hoặc bấm Space ' + (st === 'title' ? 'để bắt đầu' : 'để chơi lại'), 320, '#8f97c9', 9);
+  }
+}
+function showCard() {
+  st = 'card'; const v = CFG.invite;
+  card.innerHTML = '<div class="paper"><div class="in"><h2>' + v.title + '</h2><p class="to">' + v.to + '</p><p class="nm">' + v.name + '</p><p class="ask">' + v.ask + '</p><div class="row"><button class="go" id="y">' + v.yes + '</button><button id="m">' + v.maybe + '</button></div></div></div>';
+  card.hidden = false;
+  const done = msg => { card.querySelector('.row').outerHTML = '<p class="ask">' + msg + '</p><div class="row"><button id="r">Chơi lại</button></div>'; card.querySelector('#r').onclick = restart; };
+  card.querySelector('#y').onclick = () => done(v.yesReply);
+  card.querySelector('#m').onclick = () => done(v.maybeReply);
+}
+function restart() { card.hidden = true; loseT = 0; reset(); st = 'play'; }
+function start() { if (st === 'title' || st === 'lose') restart(); }
+let loseT = 0;
+function showLose() {
+  card.innerHTML = '<div class="paper lose"><div class="in"><p class="ask">' + CFG.lose + '</p><p class="to">Điểm: ' + score + '</p><div class="row"><button class="go" id="r">Chơi lại</button></div></div></div>';
+  card.hidden = false; card.querySelector('#r').onclick = restart;
+}
+function loop() { if (st === 'play' || st === 'lose') update(); if (st === 'lose' && ++loseT === 45) showLose(); draw(); requestAnimationFrame(loop); }
+const map = {ArrowLeft:'l', a:'l', A:'l', ArrowRight:'r', d:'r', D:'r'};
+addEventListener('keydown', e => {
+  if (map[e.key]) { keys[map[e.key]] = 1; e.preventDefault(); }
+  if (e.key === ' ') { e.preventDefault(); start(); }
+});
+addEventListener('keyup', e => { if (map[e.key]) keys[map[e.key]] = 0; });
+function ptr(e) { const r = c.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width * W; }
+c.addEventListener('pointerdown', e => { ptr(e); start(); });
+c.addEventListener('pointermove', ptr);
+reset(); st = 'title'; loop();
+</script>
+</body>
+</html>
